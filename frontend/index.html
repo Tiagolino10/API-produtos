@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD de Produtos</title>
+    
+    <!-- Bootstrap CSS via CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    
+    <style>
+        .product-card {
+            transition: transform 0.2s;
+            height: 100%;
+        }
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .product-image {
+            height: 200px;
+            object-fit: cover;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 3rem;
+            overflow: hidden;
+        }
+        .product-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .color-badge {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 2px solid #dee2e6;
+        }
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+        }
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-4">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h1 class="mb-0">
+                        <i class="bi bi-box-seam"></i> CRUD de Produtos
+                    </h1>
+                    <button class="btn btn-primary btn-lg" data-bs-toggle="modal" data-bs-target="#produtoModal" onclick="abrirModalCriar()">
+                        <i class="bi bi-plus-circle"></i> Novo Produto
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div class="loading" id="loading">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Carregando...</span>
+            </div>
+            <p class="mt-3">Carregando produtos...</p>
+        </div>
+
+        <!-- Produtos Grid -->
+        <div class="row g-4" id="produtosGrid">
+            <!-- Produtos serão inseridos aqui via JavaScript -->
+        </div>
+
+        <!-- Mensagem de vazio -->
+        <div class="row" id="mensagemVazia" style="display: none;">
+            <div class="col-12 text-center py-5">
+                <i class="bi bi-inbox display-1 text-muted"></i>
+                <h3 class="mt-3 text-muted">Nenhum produto encontrado</h3>
+                <p class="text-muted">Clique em "Novo Produto" para adicionar seu primeiro produto.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Produto -->
+    <div class="modal fade" id="produtoModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">
+                        <i class="bi bi-box-seam"></i> <span id="modalTitleText">Novo Produto</span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="produtoForm">
+                        <input type="hidden" id="produtoId">
+                        
+                        <div class="mb-3">
+                            <label for="nome" class="form-label">Nome do Produto</label>
+                            <input type="text" class="form-control" id="nome" required>
+                            <div class="invalid-feedback">
+                                Por favor, informe o nome do produto.
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="cor" class="form-label">Cor</label>
+                            <input type="text" class="form-control" id="cor" required>
+                            <div class="invalid-feedback">
+                                Por favor, informe a cor do produto.
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="salvarProduto()">
+                        <i class="bi bi-check-circle"></i> Salvar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Confirmação Delete -->
+    <div class="modal fade" id="deleteModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">
+                        <i class="bi bi-exclamation-triangle"></i> Confirmar Exclusão
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Tem certeza que deseja excluir o produto "<strong id="produtoNomeDelete"></strong>"?</p>
+                    <p class="text-muted">Esta ação não poderá ser desfeita.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmarDelete()">
+                        <i class="bi bi-trash"></i> Excluir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notificações -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+        <div id="toast" class="toast" role="alert">
+            <div class="toast-header">
+                <i class="bi bi-check-circle-fill text-success me-2"></i>
+                <strong class="me-auto">Sucesso</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="toastMessage">
+                Operação realizada com sucesso!
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        const API_URL = 'http://localhost:3000/produtos';
+        let produtoParaDeletar = null;
+
+        // Carregar produtos ao iniciar
+        document.addEventListener('DOMContentLoaded', carregarProdutos);
+
+        async function carregarProdutos() {
+            const loading = document.getElementById('loading');
+            const grid = document.getElementById('produtosGrid');
+            const mensagemVazia = document.getElementById('mensagemVazia');
+            
+            try {
+                loading.style.display = 'block';
+                grid.innerHTML = '';
+                mensagemVazia.style.display = 'none';
+                
+                const response = await fetch(API_URL);
+                const produtos = await response.json();
+                
+                loading.style.display = 'none';
+                
+                if (produtos.length === 0) {
+                    mensagemVazia.style.display = 'block';
+                    return;
+                }
+                
+                produtos.forEach(produto => {
+                    grid.appendChild(criarCardProduto(produto));
+                });
+                
+            } catch (error) {
+                loading.style.display = 'none';
+                mostrarErro('Erro ao carregar produtos: ' + error.message);
+            }
+        }
+
+        function criarCardProduto(produto) {
+            const col = document.createElement('div');
+            col.className = 'col-md-6 col-lg-4';
+            
+            const imagemUrl = getImagemProduto(produto.nome);
+            const corProduto = getCorProduto(produto.nome);
+            const iconeProduto = getIconeProduto(produto.nome);
+            const corHex = getCorHex(produto.cor);
+            
+            col.innerHTML = `
+                <div class="card product-card h-100">
+                    <div class="product-image" style="background: ${corProduto};">
+                        <img src="${imagemUrl}" alt="${produto.nome}" 
+                             onerror="this.style.display='none'; this.parentElement.querySelector('.fallback-icon').style.display='block';"
+                             onload="this.style.display='block'; this.parentElement.querySelector('.fallback-icon').style.display='none';">
+                        <i class="bi ${iconeProduto} fallback-icon" style="display: none;"></i>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="card-title">${produto.nome}</h5>
+                        <p class="card-text">
+                            <strong>ID:</strong> ${produto.id}<br>
+                            <strong>Cor:</strong> 
+                            <span class="color-badge" style="background: ${corHex};"></span>
+                            ${produto.cor}
+                        </p>
+                        <div class="btn-group w-100" role="group">
+                            <button class="btn btn-outline-primary" onclick="editarProduto(${produto.id})">
+                                <i class="bi bi-pencil"></i> Editar
+                            </button>
+                            <button class="btn btn-outline-danger" onclick="abrirModalDelete(${produto.id}, '${produto.nome}')">
+                                <i class="bi bi-trash"></i> Excluir
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            return col;
+        }
+
+        function getImagemProduto(nome) {
+            // URLs diretas e testadas do Unsplash para imagens reais de roupas
+            const imagens = {
+                'Camiseta': 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=300&fit=crop',
+                'Calça': 'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=400&h=300&fit=crop',
+                'Tênis': 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=400&h=300&fit=crop',
+                'Boné': 'https://images.unsplash.com/photo-1576871337622-98d48d90cf17?w=400&h=300&fit=crop',
+                'Mochila': 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400&h=300&fit=crop',
+                'Jaqueta': 'https://images.unsplash.com/photo-1551698618-1dfe5d97d256?w=400&h=300&fit=crop',
+                'Meia': 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?w=400&h=300&fit=crop',
+                'Vestido': 'https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=400&h=300&fit=crop',
+                'Saia': 'https://images.unsplash.com/photo-1534531892816-6517996c4e6c?w=400&h=300&fit=crop',
+                'Blusa': 'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?w=400&h=300&fit=crop',
+                'Short': 'https://images.unsplash.com/photo-1586790170083-2f9ceadc732d?w=400&h=300&fit=crop',
+                'Bermuda': 'https://images.unsplash.com/photo-1586790170083-2f9ceadc732d-1?w=400&h=300&fit=crop',
+                'Casaco': 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=400&h=300&fit=crop',
+                'Blazer': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=300&fit=crop',
+                'Camisa': 'https://images.unsplash.com/photo-1596755094515-f86e7e012e63?w=400&h=300&fit=crop'
+            };
+            
+            // Buscar a primeira imagem correspondente
+            for (let [key, url] of Object.entries(imagens)) {
+                if (nome.toLowerCase().includes(key.toLowerCase())) {
+                    return url;
+                }
+            }
+            
+            // Imagem genérica para produtos não encontrados
+            return 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=300&fit=crop';
+        }
+
+        function getCorProduto(nome) {
+            const cores = {
+                'Camiseta': '#FF6B6B',
+                'Calça': '#4ECDC4',
+                'Tênis': '#45B7D1',
+                'Boné': '#96CEB4',
+                'Mochila': '#FFEAA7',
+                'Jaqueta': '#DDA0DD',
+                'Meia': '#98D8C8',
+                'Vestido': '#FFB6C1',
+                'Saia': '#F4A460',
+                'Blusa': '#87CEEB',
+                'Short': '#F0E68C',
+                'Bermuda': '#DEB887',
+                'Casaco': '#B0C4DE',
+                'Blazer': '#F5DEB3',
+                'Camisa': '#E6E6FA'
+            };
+            
+            for (let [key, cor] of Object.entries(cores)) {
+                if (nome.toLowerCase().includes(key.toLowerCase())) {
+                    return cor;
+                }
+            }
+            
+            return '#667eea'; // cor padrão
+        }
+
+        function getCorHex(cor) {
+            const cores = {
+                'Azul': '#007bff',
+                'Preto': '#000000',
+                'Branco': '#ffffff',
+                'Vermelho': '#dc3545',
+                'Cinza': '#6c757d',
+                'Verde': '#28a745',
+                'Amarelo': '#ffc107',
+                'Rosa': '#e83e8c',
+                'Roxo': '#6f42c1',
+                'Laranja': '#fd7e14'
+            };
+            return cores[cor] || '#' + Math.floor(Math.random()*16777215).toString(16);
+        }
+
+        function getIconeProduto(nome) {
+            const icones = {
+                'Camiseta': 'bi-t-shirt',
+                'Calça': 'bi-bag',
+                'Tênis': 'bi-boot',
+                'Boné': 'bi-cap',
+                'Mochila': 'bi-backpack',
+                'Jaqueta': 'bi-jacket',
+                'Meia': 'bi-socks'
+            };
+            
+            for (let [key, icone] of Object.entries(icones)) {
+                if (nome.toLowerCase().includes(key.toLowerCase())) {
+                    return icone;
+                }
+            }
+            return 'bi-box';
+        }
+
+        function abrirModalCriar() {
+            document.getElementById('modalTitleText').textContent = 'Novo Produto';
+            document.getElementById('produtoForm').reset();
+            document.getElementById('produtoId').value = '';
+            document.getElementById('produtoForm').classList.remove('was-validated');
+        }
+
+        async function editarProduto(id) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`);
+                const produto = await response.json();
+                
+                document.getElementById('modalTitleText').textContent = 'Editar Produto';
+                document.getElementById('produtoId').value = produto.id;
+                document.getElementById('nome').value = produto.nome;
+                document.getElementById('cor').value = produto.cor;
+                
+                const modal = new bootstrap.Modal(document.getElementById('produtoModal'));
+                modal.show();
+                
+            } catch (error) {
+                mostrarErro('Erro ao carregar produto: ' + error.message);
+            }
+        }
+
+        async function salvarProduto() {
+            const form = document.getElementById('produtoForm');
+            
+            if (!form.checkValidity()) {
+                form.classList.add('was-validated');
+                return;
+            }
+            
+            const id = document.getElementById('produtoId').value;
+            const produto = {
+                nome: document.getElementById('nome').value,
+                cor: document.getElementById('cor').value
+            };
+            
+            try {
+                const method = id ? 'PUT' : 'POST';
+                const url = id ? `${API_URL}/${id}` : API_URL;
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(produto)
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Erro ao salvar produto');
+                }
+                
+                bootstrap.Modal.getInstance(document.getElementById('produtoModal')).hide();
+                await carregarProdutos();
+                mostrarSucesso(id ? 'Produto atualizado com sucesso!' : 'Produto criado com sucesso!');
+                
+            } catch (error) {
+                mostrarErro('Erro ao salvar produto: ' + error.message);
+            }
+        }
+
+        function abrirModalDelete(id, nome) {
+            produtoParaDeletar = id;
+            document.getElementById('produtoNomeDelete').textContent = nome;
+            const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
+            modal.show();
+        }
+
+        async function confirmarDelete() {
+            if (!produtoParaDeletar) return;
+            
+            try {
+                const response = await fetch(`${API_URL}/${produtoParaDeletar}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Erro ao excluir produto');
+                }
+                
+                bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+                await carregarProdutos();
+                mostrarSucesso('Produto excluído com sucesso!');
+                produtoParaDeletar = null;
+                
+            } catch (error) {
+                mostrarErro('Erro ao excluir produto: ' + error.message);
+            }
+        }
+
+        function mostrarSucesso(mensagem) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastHeader = toast.querySelector('.toast-header i');
+            
+            toastMessage.textContent = mensagem;
+            toastHeader.className = 'bi bi-check-circle-fill text-success me-2';
+            toast.querySelector('.toast-header strong').textContent = 'Sucesso';
+            
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+        }
+
+        function mostrarErro(mensagem) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastHeader = toast.querySelector('.toast-header i');
+            
+            toastMessage.textContent = mensagem;
+            toastHeader.className = 'bi bi-exclamation-triangle-fill text-danger me-2';
+            toast.querySelector('.toast-header strong').textContent = 'Erro';
+            
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+        }
+    </script>
+</body>
+</html>
